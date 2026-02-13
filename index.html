@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Be My Valentine?</title>
+  <style>
+    :root{
+      --bg1:#4b157a;
+      --bg2:#7a2bbf;
+      --card:#ffffffee;
+      --shadow: 0 18px 60px rgba(0,0,0,.35);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      min-height:100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:#2a1435;
+      background:
+        radial-gradient(1200px 800px at 20% 10%, rgba(255,255,255,.18), transparent 60%),
+        radial-gradient(900px 700px at 85% 85%, rgba(255,255,255,.14), transparent 60%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow:hidden;
+      display:grid;
+      place-items:center;
+      padding:24px;
+    }
+
+    /* Sticker field */
+    .stickers{
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      opacity:.98;
+      filter: drop-shadow(0 8px 14px rgba(0,0,0,.28));
+    }
+
+    /* Bouquet clusters (more "life-like" via layered glow + slight blur) */
+    .bouquet{
+      position:absolute;
+      width: 120px;
+      height: 120px;
+      pointer-events:none;
+      transform: rotate(var(--r)) scale(var(--s));
+      animation: floaty 7s ease-in-out infinite;
+      animation-delay: var(--d);
+      filter:
+        drop-shadow(0 10px 16px rgba(0,0,0,.25))
+        drop-shadow(0 0 12px rgba(255,255,255,.14));
+    }
+
+    .bouquet .petal{
+      position:absolute;
+      font-size: 34px;
+      text-shadow:
+        0 2px 0 rgba(255,255,255,.16),
+        0 0 18px rgba(255,150,220,.18);
+    }
+
+    .bouquet .wrap{
+      position:absolute;
+      font-size: 42px;
+      opacity:.95;
+      filter: drop-shadow(0 2px 0 rgba(255,255,255,.14));
+    }
+
+    @keyframes floaty{
+      0%,100%{ transform: translateY(0) rotate(var(--r)) scale(var(--s)); }
+      50%{ transform: translateY(-10px) rotate(calc(var(--r) + 3deg)) scale(var(--s)); }
+    }
+
+    /* Center card */
+    .card{
+      width:min(640px, 92vw);
+      background:var(--card);
+      border-radius:28px;
+      box-shadow: var(--shadow);
+      padding: 34px 26px 28px;
+      text-align:center;
+      position:relative;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,.35);
+      z-index: 5;
+    }
+
+    .headline{
+      margin: 0 0 16px;
+      font-size: clamp(22px, 3.8vw, 38px);
+      line-height:1.15;
+      letter-spacing:.2px;
+    }
+
+    .message{
+      min-height: 34px;
+      margin: 8px 0 18px;
+      font-size: clamp(16px, 2.4vw, 20px);
+      font-weight: 800;
+      color:#6a1788;
+    }
+
+    .btnRow{
+      display:flex;
+      gap:14px;
+      justify-content:center;
+      align-items:center;
+      flex-wrap:wrap;
+      margin-top: 6px;
+    }
+
+    button{
+      border:none;
+      border-radius:999px;
+      padding: 14px 22px;
+      font-weight:900;
+      cursor:pointer;
+      transition: transform .18s ease, padding .18s ease, font-size .18s ease, opacity .18s ease;
+      box-shadow: 0 10px 22px rgba(0,0,0,.18);
+      will-change: transform;
+    }
+    button:active{ transform: scale(.98); }
+
+    #yesBtn{
+      background: linear-gradient(135deg, #ff4fd8, #ff9ad9);
+      color:#2a0b2a;
+    }
+    #noBtn{
+      background: linear-gradient(135deg, #111827, #374151);
+      color:#fff;
+      opacity: .92;
+    }
+
+    .success{
+      margin-top: 14px;
+      font-size: clamp(18px, 2.6vw, 22px);
+      font-weight: 1000;
+      color:#2f0c3d;
+    }
+
+    /* Celebration layer */
+    #celebration{
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      display: none;
+    }
+    canvas{ display:block; width:100%; height:100%; }
+
+    /* Extra sparkle overlay */
+    .sparkle{
+      position:absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      filter: blur(.2px);
+      opacity: .95;
+      animation: sparklePop 900ms ease-out forwards;
+      box-shadow: 0 0 18px rgba(255,255,255,.35);
+    }
+    @keyframes sparklePop{
+      0%{ transform: translate(0,0) scale(.5); opacity: 0; }
+      15%{ opacity: 1; }
+      100%{ transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Celebration canvas -->
+  <div id="celebration">
+    <canvas id="fx"></canvas>
+  </div>
+
+  <!-- Hearts + "bouquet" stickers -->
+  <div class="stickers" aria-hidden="true">
+
+    <!-- Bouquets around edges (clusters) -->
+    <div class="bouquet" style="top:10px; left:10px; --r:-10deg; --s:1.1; --d:0s;">
+      <div class="wrap" style="left:34px; top:46px;">💐</div>
+      <div class="petal" style="left:6px; top:14px;">🌸</div>
+      <div class="petal" style="left:70px; top:10px;">🌷</div>
+      <div class="petal" style="left:16px; top:70px;">🌹</div>
+      <div class="petal" style="left:74px; top:70px;">🌼</div>
+    </div>
+
+    <div class="bouquet" style="top:12px; right:12px; --r:12deg; --s:1.05; --d:.2s;">
+      <div class="wrap" style="left:34px; top:46px;">💐</div>
+      <div class="petal" style="left:10px; top:16px;">🌷</div>
+      <div class="petal" style="left:72px; top:18px;">🌸</div>
+      <div class="petal" style="left:18px; top:72px;">🌼</div>
+      <div class="petal" style="left:74px; top:70px;">🌹</div>
+    </div>
+
+    <div class="bouquet" style="bottom:10px; left:12px; --r:10deg; --s:1.08; --d:.35s;">
+      <div class="wrap" style="left:34px; top:46px;">💐</div>
+      <div class="petal" style="left:8px; top:12px;">🌺</div>
+      <div class="petal" style="left:74px; top:10px;">🌸</div>
+      <div class="petal" style="left:18px; top:72px;">🌷</div>
+      <div class="petal" style="left:76px; top:72px;">🌹</div>
+    </div>
+
+    <div class="bouquet" style="bottom:8px; right:12px; --r:-8deg; --s:1.1; --d:.1s;">
+      <div class="wrap" style="left:34px; top:46px;">💐</div>
+      <div class="petal" style="left:8px; top:14px;">🌼</div>
+      <div class="petal" style="left:74px; top:14px;">🌷</div>
+      <div class="petal" style="left:18px; top:72px;">🌸</div>
+      <div class="petal" style="left:78px; top:72px;">🌹</div>
+    </div>
+
+    <div class="bouquet" style="top:180px; left:8px; --r:6deg; --s:1.0; --d:.25s;">
+      <div class="wrap" style="left:34px; top:46px;">💐</div>
+      <div class="petal" style="left:6px; top:18px;">🌹</div>
+      <div class="petal" style="left:76px; top:14px;">🌸</div>
+      <div class="petal" style="left:18px; top:76px;">🌷</div>
+      <div class="petal" style="left:78px; top:74px;">🌼</div>
+    </div>
+
+    <div class="bouquet" style="top:190px; right:8px; --r:-10deg; --s:1.0; --d:.45s;">
+      <div class="wrap" style="left:34px; top:46px;">💐</div>
+      <div class="petal" style="left:8px; top:16px;">🌸</div>
+      <div class="petal" style="left:76px; top:18px;">🌹</div>
+      <div class="petal" style="left:18px; top:74px;">🌼</div>
+      <div class="petal" style="left:78px; top:74px;">🌷</div>
+    </div>
+
+    <!-- Hearts sprinkled -->
+    <div class="bouquet" style="top:80px; left:220px; --r:12deg; --s:.85; --d:.4s;">
+      <div class="petal" style="left:6px; top:14px;">💜</div>
+      <div class="petal" style="left:48px; top:2px;">💖</div>
+      <div class="petal" style="left:76px; top:36px;">💞</div>
+      <div class="petal" style="left:22px; top:58px;">💘</div>
+    </div>
+
+    <div class="bouquet" style="top:380px; right:220px; --r:-12deg; --s:.9; --d:.15s;">
+      <div class="petal" style="left:10px; top:10px;">💗</div>
+      <div class="petal" style="left:56px; top:0px;">💜</div>
+      <div class="petal" style="left:78px; top:44px;">💟</div>
+      <div class="petal" style="left:24px; top:64px;">💝</div>
+    </div>
+  </div>
+
+  <main class="card" role="main">
+    <h1 class="headline">Do you want to be my valentines? 💜</h1>
+
+    <div id="message" class="message"></div>
+
+    <div class="btnRow">
+      <button id="yesBtn" type="button">YES 💖</button>
+      <button id="noBtn" type="button">NO 😤</button>
+    </div>
+
+    <div id="success" class="success" style="display:none;"></div>
+  </main>
+
+  <script>
+    const noMessages = [
+      'weawwwwy?',
+      'come ooooooooooon, PWETTY PWEASEEEEEE',
+      'but nana i wuv youuuuuuu and want you as my valentines, pweassseeeeee',
+      "nana pwease I'm running out of begging power and weawy love you so much and would love to make you my valentinesssssss"
+    ];
+
+    let noCount = 0;
+
+    const msgEl = document.getElementById('message');
+    const yesBtn = document.getElementById('yesBtn');
+    const noBtn  = document.getElementById('noBtn');
+    const successEl = document.getElementById('success');
+
+    // Celebration elements
+    const celebration = document.getElementById('celebration');
+    const canvas = document.getElementById('fx');
+    const ctx = canvas.getContext('2d');
+
+    let yesScale = 1.0;
+    let noScale  = 1.0;
+
+    function resizeCanvas(){
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = window.innerWidth + "px";
+      canvas.style.height = window.innerHeight + "px";
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function applySizes(){
+      const y = Math.min(3.4, yesScale);
+      const n = Math.max(0.28, noScale);
+
+      yesBtn.style.fontSize = (18 * y) + 'px';
+      yesBtn.style.padding  = (14 * y) + 'px ' + (22 * y) + 'px';
+
+      noBtn.style.fontSize  = (18 * n) + 'px';
+      noBtn.style.padding   = (14 * n) + 'px ' + (22 * n) + 'px';
+    }
+
+    function onNo(){
+      const idx = Math.min(noCount, noMessages.length - 1);
+      msgEl.textContent = noMessages[idx];
+
+      // Make YES bigger and NO smaller each press (progressively dramatic)
+      if (noCount === 0){
+        yesScale *= 1.35;  noScale *= 0.80;
+      } else if (noCount === 1){
+        yesScale *= 1.45;  noScale *= 0.70;
+      } else if (noCount === 2){
+        yesScale *= 1.35;  noScale *= 0.75;
+      } else {
+        yesScale *= 1.25;  noScale *= 0.78;
+      }
+
+      applySizes();
+      noCount++;
+    }
+
+    // ---------- Fireworks + glitter/confetti (>= 5 seconds) ----------
+    function rand(min, max){ return Math.random() * (max - min) + min; }
+    function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+
+    const COLORS = [
+      '#ffffff', '#ffd1f1', '#ff7bd5', '#ffb3e6',
+      '#caa7ff', '#a78bfa', '#f472b6', '#fb7185',
+      '#facc15', '#fda4af'
+    ];
+
+    let particles = [];
+    let running = false;
+    let rafId = null;
+
+    function spawnFirework(){
+      const x = rand(80, window.innerWidth - 80);
+      const y = rand(60, window.innerHeight * 0.45);
+      const count = Math.floor(rand(70, 120));
+
+      for (let i=0; i<count; i++){
+        const angle = rand(0, Math.PI * 2);
+        const speed = rand(2.2, 6.2);
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: rand(55, 95),
+          size: rand(2, 4.2),
+          color: pick(COLORS),
+          gravity: rand(0.04, 0.08),
+          drag: rand(0.985, 0.995),
+          twinkle: Math.random() < 0.35
+        });
+      }
+    }
+
+    function spawnConfettiBurst(){
+      const x = rand(80, window.innerWidth - 80);
+      const y = rand(window.innerHeight * 0.25, window.innerHeight * 0.55);
+      const count = Math.floor(rand(60, 110));
+
+      for (let i=0; i<count; i++){
+        const angle = rand(-Math.PI, 0);
+        const speed = rand(2.0, 6.5);
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed * rand(0.6, 1.2),
+          vy: Math.sin(angle) * speed,
+          life: rand(70, 120),
+          size: rand(3, 6),
+          color: pick(COLORS),
+          gravity: rand(0.06, 0.11),
+          drag: rand(0.985, 0.993),
+          rect: true,
+          spin: rand(-0.3, 0.3),
+          rot: rand(0, Math.PI * 2)
+        });
+      }
+    }
+
+    function spawnSparkles(amount=18){
+      for(let i=0;i<amount;i++){
+        const s = document.createElement('div');
+        s.className = 'sparkle';
+        s.style.left = rand(0, window.innerWidth) + 'px';
+        s.style.top  = rand(0, window.innerHeight) + 'px';
+        s.style.background = pick(COLORS);
+        s.style.setProperty('--dx', rand(-120, 120) + 'px');
+        s.style.setProperty('--dy', rand(-160, 160) + 'px');
+        celebration.appendChild(s);
+        setTimeout(()=> s.remove(), 950);
+      }
+    }
+
+    function step(){
+      ctx.clearRect(0,0,window.innerWidth, window.innerHeight);
+
+      // soft glow background during celebration
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0,0,window.innerWidth, window.innerHeight);
+      ctx.restore();
+
+      for (let i = particles.length - 1; i >= 0; i--){
+        const p = particles[i];
+
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 1;
+
+        const alpha = Math.max(0, Math.min(1, p.life / 90));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+
+        if (p.rect){
+          p.rot += p.spin;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.7);
+        } else {
+          // twinkle a bit
+          const s = p.twinkle ? p.size * (0.7 + 0.6*Math.random()) : p.size;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, s, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // remove dead or out of bounds
+        if (p.life <= 0 || p.y > window.innerHeight + 80 || p.x < -80 || p.x > window.innerWidth + 80){
+          particles.splice(i, 1);
+        }
+      }
+
+      if (running || particles.length){
+        rafId = requestAnimationFrame(step);
+      } else {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function runCelebration(durationMs = 5200){
+      celebration.style.display = 'block';
+      running = true;
+
+      // Start loop
+      if (!rafId) step();
+
+      // Continuous bursts for the duration
+      const fireInt = setInterval(() => {
+        spawnFirework();
+        if (Math.random() < 0.8) spawnConfettiBurst();
+        spawnSparkles(12);
+      }, 380);
+
+      // Kickstart a few immediately
+      for(let i=0;i<3;i++){ spawnFirework(); spawnConfettiBurst(); }
+      spawnSparkles(30);
+
+      setTimeout(() => {
+        clearInterval(fireInt);
+        // stop spawning, let particles finish
+        running = false;
+
+        // hide after particles settle a bit
+        setTimeout(() => {
+          celebration.style.display = 'none';
+          // also clean any leftover sparkles
+          [...celebration.querySelectorAll('.sparkle')].forEach(el => el.remove());
+          ctx.clearRect(0,0,window.innerWidth, window.innerHeight);
+        }, 900);
+      }, durationMs);
+    }
+
+    function onYes(){
+      // Required message
+      const yesMsg = "YAAAAAAAAAAAAAAAY BABY SAID YES, heheheheheheheh, I WUV YOU 7ABIBTY";
+
+      msgEl.textContent = '';
+      successEl.style.display = 'block';
+      successEl.textContent = yesMsg;
+
+      // fireworks + glitter for at least 5 seconds
+      runCelebration(5200);
+
+      // Disable buttons after yes
+      yesBtn.disabled = true;
+      noBtn.disabled = true;
+      yesBtn.style.opacity = 0.9;
+      noBtn.style.opacity = 0.55;
+    }
+
+    // Initial sizing
+    applySizes();
+
+    noBtn.addEventListener('click', onNo);
+    yesBtn.addEventListener('click', onYes);
+  </script>
+</body>
+</html>
